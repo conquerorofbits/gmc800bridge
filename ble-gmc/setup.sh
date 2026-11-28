@@ -57,7 +57,7 @@ install -m 755 ble-gmc.py /usr/local/bin/ble-gmc
 install -m 755 gmc800-kopplung /usr/local/bin/gmc800-kopplung
 install -m 755 gmc800-updates /usr/local/bin/gmc800-updates
 # Info-Text (Bluetooth-Merkmal 6E400005, Display „Info“). Das Format „tickerling-pi;stand=2;…“ bleibt
-# wegen älterer App-Versionen: Tickerling bis 2.2.x liest es und warnt erst bei einem Stand unter 2.
+# wegen älterer App-Versionen: ältere Tickerling-Versionen lesen es und warnen bei einem Stand unter 2.
 # Der Stand bleibt deshalb fest 2; die eigentliche Version steht in ../VERSION.
 VERSION=$(tr -d '[:space:]' < ../VERSION 2>/dev/null || true)
 DATUM=$(date -r ../VERSION +%Y-%m-%d 2>/dev/null || true)

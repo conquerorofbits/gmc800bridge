@@ -35,7 +35,7 @@ Nordic UART Service `6E400001-B5A3-F393-E0A9-E50E24DCCA9E`; die anderen UUIDs ha
 | `6E400005-…` | Info (read) | Inhalt von `/usr/local/share/gmc800bridge/info`, z. B. `tickerling-pi;stand=2;version=1.0.0;datum=2026-11-28` |
 
 Der Info-Text behält das Format `tickerling-pi;stand=2;…` mit festem Stand 2: Ältere Versionen der
-App Tickerling (bis 2.2.x) werten es aus und würden sonst vor einer veralteten Brücke warnen.
+App Tickerling werten es aus und würden sonst vor einer veralteten Brücke warnen.
 
 ## Kopplung
 

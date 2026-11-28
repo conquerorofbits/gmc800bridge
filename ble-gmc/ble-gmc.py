@@ -69,7 +69,7 @@ NUS_TX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
 CLAIM = "6e400004-b5a3-f393-e0a9-e50e24dcca9e"
 # Eigene Erweiterung: Info-Text der Brücke (von setup.sh nach STAND_FILE geschrieben), z. B.
 # "tickerling-pi;stand=2;version=1.0.0;datum=…". Das Format bleibt wegen älterer Tickerling-Versionen
-# (bis 2.2.x), die es auswerten und erst bei einem Stand unter 2 warnen.
+# (vor Ende November 2026), die es auswerten und bei einem Stand unter 2 warnen.
 INFO = "6e400005-b5a3-f393-e0a9-e50e24dcca9e"
 STAND_FILE = "/usr/local/share/gmc800bridge/info"
 
