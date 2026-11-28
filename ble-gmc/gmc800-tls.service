@@ -1,0 +1,19 @@
+[Unit]
+Description=TLS mit Kopplungscode vor ser2net (gmc800bridge, Port 3333)
+After=network.target ser2net.service
+Wants=ser2net.service
+
+[Service]
+User=gmc800tls
+Group=gmc800tls
+# setup.sh trägt den Pfad von stunnel ein (Debian: stunnel4)
+ExecStart=/usr/bin/stunnel4 /etc/gmc800-tls/stunnel.conf
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

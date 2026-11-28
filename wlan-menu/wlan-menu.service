@@ -1,0 +1,15 @@
+[Unit]
+Description=WLAN-Auswahl mit LCD und drei Tasten
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+# BCM-GPIOs: LCD RS,E,D4,D5,D6,D7 und Tasten auf,ab,Eingabe. Hintergrundlicht über
+# Transistor schaltbar? Dann z. B. "--light-pin 12" ergänzen.
+ExecStart=/usr/bin/python3 /usr/local/bin/wlan-menu --lcd-pins 25,24,23,22,27,18 --keys 5,6,13
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,15 @@
+[Unit]
+Description=Abschaltmeldung auf dem LCD
+# Läuft beim Ausschalten, nachdem wlan-menu beendet ist (endet ein Dienst, während ein anderer
+# mit Ordnungsbeziehung startet, stoppt systemd den einen vor dem Start des anderen) und noch
+# bevor die Dateisysteme ausgehängt werden.
+DefaultDependencies=no
+After=wlan-menu.service
+Before=umount.target final.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/lcd-text -p 25,24,23,22,27,18 "Heruntergefahren" "Strom trennen"
+
+[Install]
+WantedBy=poweroff.target halt.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Eigenes WLAN des Pi (hostapd, WPA2) – geschaltet über wlan-menu
+After=NetworkManager.service
+# Nicht beim Booten starten: wlan-menu schaltet den Dienst ein und aus.
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/gmc800-hotspot run
+ExecStopPost=/usr/local/bin/gmc800-hotspot cleanup
+Restart=no

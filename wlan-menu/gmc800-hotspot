@@ -1,0 +1,48 @@
+#!/bin/bash
+# Eigenes WLAN des Pi "gmc800bridge" mit hostapd (WPA2-PSK) und dnsmasq (DHCP).
+# Wird vom Dienst gmc800-hotspot.service aufgerufen, nicht direkt:
+#   gmc800-hotspot run       NetworkManager das WLAN abnehmen, Adresse setzen, dnsmasq + hostapd
+#   gmc800-hotspot cleanup   alles zurück, NetworkManager verbindet dann wieder ein gespeichertes Netz
+#
+# Warum nicht NetworkManager selbst: Er bietet im AP-Modus immer zusätzlich WPA-PSK-SHA256 an.
+# Mit PMF startet der BCM43430 (Zero W) den AP nicht (set_key -22), ohne PMF ist die
+# Ankündigung widersprüchlich und Apple-Geräte treten nicht bei. hostapd erlaubt reines WPA-PSK.
+set -u
+IF=wlan0
+ADDR=10.42.0.1
+CONF=/etc/gmc800-hotspot/hostapd.conf
+DNSMASQ_PID=/run/gmc800-hotspot-dnsmasq.pid
+LEASES=/run/gmc800-hotspot.leases
+WPAS=(fi.w1.wpa_supplicant1 /fi/w1/wpa_supplicant1 fi.w1.wpa_supplicant1)
+
+cleanup() {
+  [ -f "$DNSMASQ_PID" ] && kill "$(cat "$DNSMASQ_PID")" 2>/dev/null
+  rm -f "$DNSMASQ_PID"
+  ip addr flush dev "$IF" 2>/dev/null
+  nmcli dev set "$IF" managed yes   # NM nimmt wpa_supplicant wieder dazu und verbindet selbst
+  echo "Hotspot beendet, $IF wieder bei NetworkManager"
+}
+
+run() {
+  [ -f "$CONF" ] || { echo "Fehlt: $CONF (setup.sh anlegen lassen)" >&2; exit 1; }
+  nmcli dev set "$IF" managed no
+  sleep 1
+  # Hält wpa_supplicant das Interface noch, kommt hostapd nicht dran.
+  path=$(busctl call "${WPAS[@]}" GetInterface s "$IF" 2>/dev/null | awk '{print $2}' | tr -d '"')
+  [ -n "$path" ] && busctl call "${WPAS[@]}" RemoveInterface o "$path"
+  ip addr flush dev "$IF"
+  ip link set "$IF" up
+  ip addr add "$ADDR/24" dev "$IF"
+  # DHCP ohne DNS (port=0) und ohne Gateway: Telefone behalten ihr Mobilnetz fürs Internet.
+  dnsmasq --conf-file=/dev/null --interface="$IF" --bind-interfaces --except-interface=lo \
+    --port=0 --dhcp-range=10.42.0.10,10.42.0.254,1h --dhcp-option=3 --dhcp-option=6 \
+    --dhcp-leasefile="$LEASES" --pid-file="$DNSMASQ_PID" || { echo "dnsmasq startet nicht" >&2; exit 1; }
+  echo "Hotspot auf $IF, $ADDR"
+  exec hostapd "$CONF"
+}
+
+case "${1:-}" in
+  run) run ;;
+  cleanup) cleanup ;;
+  *) echo "Aufruf: $0 run|cleanup" >&2; exit 2 ;;
+esac

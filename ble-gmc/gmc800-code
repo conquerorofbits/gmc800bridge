@@ -1,0 +1,48 @@
+#!/bin/bash
+# Kopplungscode der Brücke gmc800bridge (TLS-PSK für stunnel, Dienst gmc800-tls).
+#
+#   gmc800-code             Code anzeigen (ABCD-EFGH-JKMN-PQRS)
+#   gmc800-code --roh       Code ohne Bindestriche (für Skripte)
+#   gmc800-code --anlegen   Code erzeugen, falls noch keiner da ist (setup.sh)
+#   gmc800-code --neu       neuen Code erzeugen; bisher gekoppelte Geräte brauchen ihn neu
+#
+# 16 Zeichen aus Crockford-Base32 (Ziffern und Großbuchstaben ohne I, L, O, U) = 80 Bit Zufall.
+# Die Datei /etc/gmc800-tls/psk enthält "tickerling:<Code>" und ist nur für root und den
+# Dienstbenutzer gmc800tls lesbar. Lesen und Ändern brauchen sudo.
+set -euo pipefail
+DIR=/etc/gmc800-tls
+PSK=$DIR/psk
+ALPHABET='0123456789ABCDEFGHJKMNPQRSTVWXYZ'
+
+lesen() {
+  [ -r "$PSK" ] || { echo "Kein Kopplungscode ($PSK fehlt oder ist nicht lesbar; mit sudo aufrufen)." >&2; exit 1; }
+  sed -n 's/^tickerling://p' "$PSK" | head -n 1
+}
+
+gruppiert() { echo "$1" | sed -E 's/(....)(....)(....)(....)/\1-\2-\3-\4/'; }
+
+erzeugen() {
+  [ "$(id -u)" -eq 0 ] || { echo "Bitte mit sudo ausführen." >&2; exit 1; }
+  local code
+  code=$(LC_ALL=C tr -dc "$ALPHABET" </dev/urandom | head -c 16 || true)
+  [ ${#code} -eq 16 ] || { echo "Zufallszahlen fehlen." >&2; exit 1; }
+  install -d -m 750 -o root -g gmc800tls "$DIR"
+  local tmp
+  tmp=$(mktemp "$DIR/.psk.XXXXXX")
+  printf 'tickerling:%s\n' "$code" >"$tmp"
+  chown root:gmc800tls "$tmp"
+  chmod 640 "$tmp"
+  mv -f "$tmp" "$PSK"
+  echo "$code"
+}
+
+case "${1:-}" in
+  "")        gruppiert "$(lesen)" ;;
+  --roh)     lesen ;;
+  --anlegen) if [ -s "$PSK" ]; then echo "Kopplungscode ist schon da."; else erzeugen >/dev/null; echo "Kopplungscode angelegt."; fi ;;
+  --neu)     code=$(erzeugen)
+             # stunnel liest die Datei nur beim Start; laufende Verbindungen enden dabei.
+             systemctl try-restart gmc800-tls.service || true
+             gruppiert "$code" ;;
+  *)         sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

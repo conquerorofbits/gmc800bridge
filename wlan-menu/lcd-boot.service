@@ -1,0 +1,15 @@
+[Unit]
+Description=Startmeldung auf dem LCD (bis wlan-menu übernimmt)
+# Ohne Standardabhängigkeiten startet der Dienst gleich nach dem Kernel und bremst niemanden:
+# Er wartet auf nichts, und nichts außer wlan-menu wartet auf ihn.
+DefaultDependencies=no
+Before=wlan-menu.service shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+# Gleiche LCD-Pins wie in wlan-menu.service (RS,E,D4,D5,D6,D7); %H = Hostname
+ExecStart=/usr/local/bin/lcd-text -p 25,24,23,22,27,18 "%H" "startet ..."
+
+[Install]
+WantedBy=sysinit.target

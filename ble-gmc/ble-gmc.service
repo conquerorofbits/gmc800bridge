@@ -1,0 +1,34 @@
+[Unit]
+Description=BLE-Brücke (Nordic UART Service) zum GMC-800
+After=bluetooth.service
+Requires=bluetooth.service
+# Beide melden sich als NUS-Gerät "gmc800bridge"; es darf nur einer laufen.
+Conflicts=ble-echo.service
+
+[Service]
+# Nur der echte GMC-800. Die Attrappe (gmc-sim.py) bindet ein Drop-in an, das man nur in der eigenen
+# Testumgebung anlegt (ble-gmc/README.md, „Probelauf ohne Gerät“): Ein Pfad im Home-Verzeichnis
+# würde sonst jedem Prozess dieses Benutzers erlauben, der App einen falschen Zähler unterzuschieben.
+ExecStart=/usr/bin/python3 /usr/local/bin/ble-gmc --device /dev/gmc800
+# Eigener Benutzer statt root: BlueZ nimmt Anfragen jedes Benutzers an (Richtlinie context="default"),
+# der GMC-800 gehört der Gruppe dialout, die WLAN-LED der Gruppe gmc800ble (udev-Regel 99-gmc800.rules),
+# das Anzeige-Socket des wlan-menu ebenso. Eine Lücke in ble-gmc reicht so nicht bis root.
+User=gmc800ble
+Group=gmc800ble
+SupplementaryGroups=dialout
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,45 @@
+#!/bin/bash
+# Bluetooth-Kopplungen der Brücke gmc800bridge (ble-gmc) anzeigen oder löschen.
+#
+#   gmc800-kopplung                 gekoppelte Geräte (Adresse und Name)
+#   gmc800-kopplung --anzahl        nur ihre Zahl
+#   sudo gmc800-kopplung --loeschen alle Kopplungen löschen
+#
+# Nach dem Löschen muss jedes Gerät die Brücke in seinen Bluetooth-Einstellungen ignorieren
+# bzw. entfernen und beim nächsten Verbinden neu koppeln (Code vom Display). Das Display-Menü
+# „Bluetooth“ (wlan-menu) ruft dieses Skript auf.
+set -euo pipefail
+
+gekoppelt() {
+  # Paired und Bonded zusammen, jede Adresse einmal: "AA:BB:CC:DD:EE:FF Name"
+  { bluetoothctl devices Paired; bluetoothctl devices Bonded; } 2>/dev/null \
+    | sed -n 's/^Device \([0-9A-F:]\{17\}\) *\(.*\)$/\1 \2/p' | sort -u -k1,1
+}
+
+case "${1:-}" in
+  "")
+    liste=$(gekoppelt)
+    if [ -z "$liste" ]; then echo "Keine gekoppelten Geräte."; else echo "$liste"; fi
+    ;;
+  --anzahl)
+    gekoppelt | grep -c . || true
+    ;;
+  --loeschen)
+    [ "$(id -u)" -eq 0 ] || { echo "Bitte mit sudo ausführen." >&2; exit 1; }
+    n=0
+    while read -r adresse name; do
+      [ -n "$adresse" ] || continue
+      if bluetoothctl remove "$adresse" >/dev/null 2>&1; then
+        echo "entfernt: $adresse $name"
+        n=$((n + 1))
+      else
+        echo "nicht entfernt: $adresse $name" >&2
+      fi
+    done < <(gekoppelt)
+    echo "$n Kopplung(en) gelöscht. Auf den Geräten die Brücke in den Bluetooth-Einstellungen ignorieren."
+    ;;
+  *)
+    echo "Aufruf: gmc800-kopplung [--anzahl | --loeschen]" >&2
+    exit 2
+    ;;
+esac

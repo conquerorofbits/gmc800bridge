@@ -1,0 +1,93 @@
+#!/bin/bash
+# Automatische Sicherheitsupdates der Brücke gmc800bridge (unattended-upgrades) anzeigen, ein- oder ausschalten.
+#
+#   gmc800-updates               Zustand, letzter Lauf, ob ein Neustart nötig ist
+#   sudo gmc800-updates --an     unattended-upgrades installieren und einschalten (Standard von ble-gmc/setup.sh)
+#   sudo gmc800-updates --aus    ausschalten; setup.sh lässt es dann beim nächsten Aufruf aus
+#
+# Raspberry Pi OS für den Zero W (Raspbian, armhf) hat keine eigene Sicherheits-Suite: Sicherheitskorrekturen
+# landen direkt in „trixie“. Debians Vorgabe (label=Debian-Security) fände hier nichts. Deshalb nimmt die
+# Einstellung alle Aktualisierungen der stabilen Ausgabe aus Raspbian und aus dem Archiv der Raspberry Pi
+# Foundation (Kernel, Firmware). Neue Hauptversionen kommen so nicht, nur Korrekturen der installierten.
+#
+# Geänderte Konfigurationsdateien (z. B. /etc/bluetooth/main.conf, /etc/ser2net.yaml) bleiben bei einem
+# Update erhalten (--force-confold); ohne diese Option ließe unattended-upgrades genau bluez und ser2net aus.
+# Neu gestartet wird nicht automatisch: Nach Kernel- oder Bibliotheksupdates gelegentlich neu starten.
+set -euo pipefail
+
+KONF=/etc/apt/apt.conf.d/52gmc800bridge-updates
+# ältere Installationen: Datei umbenennen, die Wahl (an/aus) bleibt
+ALT=/etc/apt/apt.conf.d/52tickerling-pi-updates
+if [ -f "$ALT" ]; then
+  if [ "$(id -u)" -eq 0 ]; then mv "$ALT" "$KONF"; elif [ ! -f "$KONF" ]; then KONF=$ALT; fi
+fi
+LOG=/var/log/unattended-upgrades/unattended-upgrades.log
+
+schreibe_konf() {   # schreibe_konf 1|0
+  cat > "$KONF.neu" <<EOF
+// gmc800bridge: automatische Updates (gmc800-updates; ein/aus mit sudo gmc800-updates --an/--aus)
+APT::Periodic::Update-Package-Lists "$1";
+APT::Periodic::Unattended-Upgrade "$1";
+APT::Periodic::AutocleanInterval "7";
+Unattended-Upgrade::Origins-Pattern {
+        "origin=Raspbian,codename=\${distro_codename},label=Raspbian";
+        "origin=Raspberry Pi Foundation,codename=\${distro_codename},label=Raspberry Pi Foundation";
+};
+Unattended-Upgrade::Automatic-Reboot "false";
+Dpkg::Options {
+        "--force-confdef";
+        "--force-confold";
+};
+EOF
+  chmod 644 "$KONF.neu"
+  mv "$KONF.neu" "$KONF"
+}
+
+eingeschaltet() {   # 0 = an, 1 = aus, 2 = nie eingerichtet
+  [ -f "$KONF" ] || return 2
+  command -v unattended-upgrade >/dev/null || return 1
+  grep -q '^APT::Periodic::Unattended-Upgrade "1";' "$KONF"
+}
+
+case "${1:-}" in
+  "")
+    if eingeschaltet; then echo "Automatische Updates: an"
+    else rc=$?; [ "$rc" = 2 ] && echo "Automatische Updates: nicht eingerichtet (sudo gmc800-updates --an)" \
+                                || echo "Automatische Updates: aus (einschalten: sudo gmc800-updates --an)"
+    fi
+    if [ -r "$LOG" ]; then
+      letzte=$(grep -E 'Packages that (will be|were) upgraded|No packages found' "$LOG" | tail -1 \
+               | sed -E 's/^([0-9-]+ [0-9:]+),[0-9]+ [A-Z]+ (upgrade result: [A-Za-z]+ )?/\1 /' || true)
+      [ -n "$letzte" ] && echo "Letzter Lauf: $letzte"
+    fi
+    [ -f /var/run/reboot-required ] && echo "Neustart nötig (sudo reboot), z. B. nach einem Kernelupdate."
+    true
+    ;;
+  --an)
+    [ "$(id -u)" -eq 0 ] || { echo "Bitte mit sudo ausführen." >&2; exit 1; }
+    if ! command -v unattended-upgrade >/dev/null; then
+      echo "--- installiere unattended-upgrades"
+      apt-get install -y --no-install-recommends unattended-upgrades
+    fi
+    schreibe_konf 1
+    systemctl enable --now apt-daily.timer apt-daily-upgrade.timer >/dev/null 2>&1 || true
+    # Probelauf ohne Installation: meldet Fehler in der Einstellung sofort statt erst in der Nacht
+    if unattended-upgrade --dry-run >/dev/null 2>&1; then
+      echo "Automatische Updates: an (täglich, Protokoll: $LOG)"
+    else
+      echo "Automatische Updates: an, aber der Probelauf meldet einen Fehler (sudo unattended-upgrade --dry-run -d)" >&2
+    fi
+    ;;
+  --aus)
+    [ "$(id -u)" -eq 0 ] || { echo "Bitte mit sudo ausführen." >&2; exit 1; }
+    schreibe_konf 0
+    echo "Automatische Updates: aus. Bitte selbst regelmäßig: sudo apt update && sudo apt full-upgrade"
+    ;;
+  --status)   # für Skripte: an | aus | neu
+    if eingeschaltet; then echo an; else [ $? = 2 ] && echo neu || echo aus; fi
+    ;;
+  *)
+    echo "Aufruf: gmc800-updates [--an | --aus | --status]" >&2
+    exit 2
+    ;;
+esac

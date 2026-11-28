@@ -1,0 +1,10 @@
+# Fester Name /dev/gmc800 für den GMC-800 am USB-OTG-Anschluss des Pi,
+# egal ob er sich als CH340 (ttyUSB*) oder STM32-COM-Port (ttyACM*) meldet.
+# Kennungen wie GMCDiscovery.knownIDs in GMC800Core.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="7523", SYMLINK+="gmc800", GROUP="dialout", MODE="0660"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="5740", SYMLINK+="gmc800", GROUP="dialout", MODE="0660"
+
+# WLAN-LED: ble-gmc läuft als Benutzer gmc800ble und leiht sich die LED (siehe ble-gmc, class Led).
+# Bei jedem Wechsel des Triggers legt der Kernel neue Dateien an (z. B. shot, delay_on) und meldet
+# „change“ mit TRIGGER=…; die Regel gibt sie dann der Gruppe gmc800ble zum Schreiben.
+SUBSYSTEM=="leds", KERNEL=="wlan", ACTION=="add|change", RUN+="/bin/sh -c 'cd /sys$devpath && for f in trigger brightness shot invert delay_on delay_off device_name link tx rx interval; do [ -e $$f ] && chgrp gmc800ble $$f && chmod g+w $$f; done; true'"
